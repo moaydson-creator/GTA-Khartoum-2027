@@ -1,0 +1,56 @@
+name: Build GTA KHARTOUM 2027 Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-24.04
+    container:
+      image: barichello/godot-ci:4.4.1
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract Godot project archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p source
+          unzip -q GTA_Khartoum_v57_Android_Build_Fix.zip -d source
+          test -f source/project.godot
+          test -f source/export_presets.cfg
+
+      - name: Verify Android export tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --version
+          command -v sdkmanager
+          command -v java
+          find "$HOME/.local/share/godot/export_templates" -maxdepth 2 -type f -name 'android_debug.apk' -print -quit | grep -q .
+
+      - name: Import project resources
+        run: godot --headless --editor --path source --quit
+
+      - name: Export debug APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p source/build
+          godot --headless --verbose --path source --export-debug "Android" source/build/GTA_Khartoum_2027-debug.apk
+          test -s source/build/GTA_Khartoum_2027-debug.apk
+          file source/build/GTA_Khartoum_2027-debug.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GTA-Khartoum-2027-debug-APK
+          path: source/build/GTA_Khartoum_2027-debug.apk
+          if-no-files-found: error
+          retention-days: 14
